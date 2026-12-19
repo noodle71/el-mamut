@@ -93,9 +93,8 @@ let startAfterEnd = false;
 let stopping = false;
 let sessionReady = false;
 let echoSign = null;
-// Once the recognizer has reported speech, a later result with no speech in
-// this turn is leftover audio, not an answer.
-let sawSpeechEvent = false;
+// Speech heard in this turn. A later result with no speech here is leftover
+// audio, not an answer.
 let heardSpeech = false;
 let roundId = 0;
 let clockFor = 0;
@@ -363,10 +362,12 @@ function ensureRec() {
         return;
       }
     }
-    // A wrong answer counts only when the recognizer has finished and heard
-    // one pool word. Interim guesses and longer room speech stay ignored.
+    // A wrong answer counts only when this turn heard speech, the recognizer
+    // has finished, and it heard one pool word. Leftover results, interim
+    // guesses, and longer room speech stay ignored. Confidence 0 means the
+    // engine did not report one; that is not a low score.
     if (!alts.isFinal || !solePoolWord(top)) return;
-    if (sawSpeechEvent && !heardSpeech) return;
+    if (!heardSpeech) return;
     const confidence = alts[0].confidence;
     if (typeof confidence === "number" && confidence > 0 && confidence < 0.6) return;
     if (judge(top, target, pool) === "wrong") onHear(top);
@@ -380,7 +381,7 @@ function ensureRec() {
     if (dead) failMic();
   };
   rec.onspeechstart = () => {
-    sawSpeechEvent = true;
+    if (!listening || !sessionReady || performance.now() < deafUntil) return;
     heardSpeech = true;
   };
   rec.onstart = () => {
