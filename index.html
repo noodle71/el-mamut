@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#1a120e">
+    <title>El mamut</title>
+    <link rel="stylesheet" href="css/style.css?v=7">
+  </head>
+  <body data-screen="title">
+    <div id="world">
+      <header id="hud" hidden>
+        <div class="timer" id="timer">
+          <img src="img/hourglass.png" alt="">
+          <span id="seconds">05</span>
+        </div>
+        <div class="prompt">
+          <div class="plank">
+            <img src="img/plank.png" alt="">
+            <span id="big-glyph">A</span>
+          </div>
+          <img id="ribbon" src="img/ribbon-letter.png" alt="Encuentra la letra">
+        </div>
+        <div id="hearts" class="hearts" aria-label="3 corazones"></div>
+      </header>
+
+      <div id="party" class="party"></div>
+      <img id="mammoth" class="mammoth" src="img/mammoth.png" alt="">
+
+      <footer id="banners" hidden>
+        <img src="img/banner-read.png" alt="Lee el número o letra para llegar a la cueva.">
+        <img src="img/banner-hurry.png" alt="El mamut se acerca. Apúrate.">
+      </footer>
+
+      <p id="mic-note" class="mic-note" hidden>No oigo el micrófono. Tocad el número o la letra.</p>
+      <div id="pad" hidden></div>
+
+      <section id="screen-title" class="card">
+        <h1>El mamut</h1>
+        <p>Decid el número o la letra del cartel grande antes de que pasen 5 segundos. Si acertáis, corréis a la cueva. Si falláis, el mamut da un paso y se apaga un corazón.</p>
+        <p class="hint">Brilla el cartel de quien le toca. Si lo dice otro, también vale. Si el micrófono no oye, salen carteles para tocar. Antes de jugar, cada uno puede hacerse una foto para la cabeza.</p>
+        <div class="row">
+          <button type="button" id="play-btn">Jugar</button>
+        </div>
+        <div class="row">
+          <button type="button" id="vowels-btn" class="ghost" aria-pressed="true">Con vocales</button>
+        </div>
+        <div class="row">
+          <button type="button" class="ghost sound-open">Sonido</button>
+        </div>
+        <p id="file-hint" class="hint" hidden>Abrid esta página desde un servidor local. Si no, el micrófono y la cámara no pueden usarse.</p>
+      </section>
+
+      <section id="screen-count" class="card" hidden>
+        <p class="kicker">La fila</p>
+        <h2>¿Cuántos sois?</h2>
+        <p>Quien queda junto al mamut habla primero. Luego cada uno se hace una foto.</p>
+        <div class="counts" id="counts"></div>
+        <div class="row">
+          <button type="button" class="ghost sound-open">Sonido</button>
+        </div>
+      </section>
+
+      <section id="screen-photo" class="card" hidden>
+        <p class="kicker">La foto</p>
+        <h2 id="photo-title">Foto 1 de 1</h2>
+        <p id="photo-hint">Mirad a la cámara. El 1 queda hacia la cueva. El último queda junto al mamut.</p>
+        <div class="cam">
+          <video id="cam" playsinline muted autoplay></video>
+          <img id="shot" alt="" hidden>
+        </div>
+        <p id="photo-note" class="hint">La foto se queda en este aparato.</p>
+        <div class="row">
+          <button type="button" id="snap">Foto</button>
+        </div>
+        <div class="row photo-confirm" hidden>
+          <button type="button" id="photo-ok">Esta vale</button>
+          <button type="button" id="photo-again" class="ghost">Otra foto</button>
+        </div>
+        <div class="row">
+          <button type="button" id="photo-skip" class="ghost">Sin foto</button>
+        </div>
+        <div class="row">
+          <button type="button" id="photo-back" class="ghost">Volver</button>
+        </div>
+      </section>
+
+      <section id="screen-end" class="card" hidden>
+        <h2 id="end-title">El mamut os ha alcanzado.</h2>
+        <div class="row">
+          <button type="button" id="again">Otra vez</button>
+        </div>
+        <div class="row">
+          <button type="button" id="change" class="ghost">Cambiar fila</button>
+        </div>
+        <div class="row">
+          <button type="button" class="ghost sound-open">Sonido</button>
+        </div>
+      </section>
+
+      <section id="screen-sound" class="card" hidden>
+        <p class="kicker">Sonido</p>
+        <h2>¿Por dónde oímos?</h2>
+        <label class="field" for="mic-select">Micrófono
+          <select id="mic-select"></select>
+        </label>
+        <label class="field" for="speaker-select">Altavoz
+          <select id="speaker-select"></select>
+        </label>
+        <p id="sound-note" class="hint"></p>
+        <div class="row">
+          <button type="button" id="sound-mic-test">Probar micrófono</button>
+        </div>
+        <div class="row">
+          <button type="button" id="sound-speaker-test" class="ghost">Probar altavoz</button>
+        </div>
+        <div class="row">
+          <button type="button" id="sound-close" class="ghost">Listo</button>
+        </div>
+      </section>
+    </div>
+
+    <p id="live" class="sr" aria-live="polite"></p>
+    <script type="module" src="js/game.js?v=7"></script>
+  </body>
+</html>
