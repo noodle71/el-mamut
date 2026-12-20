@@ -1,4 +1,4 @@
-import { judge, poolFor, tokenize } from "./hearing.js";
+import { judge, poolFor, tokenize } from "./hearing.js?v=2";
 
 const ROUND_MS = 5000;
 const ESCAPE_STEPS = 4;

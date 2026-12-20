@@ -12,7 +12,8 @@ export const NUMBERS = [
 export const LETTERS = [
   { id: "A", tokens: ["a", "ah", "ha"] },
   { id: "E", tokens: ["e", "eh"] },
-  { id: "I", tokens: ["i", "ih", "ye"] },
+  // Spanish I sounds like the word "y"; engines often write y, hi, or ii.
+  { id: "I", tokens: ["i", "ih", "ii", "y", "hi", "ye"] },
   { id: "O", tokens: ["o", "oh"] },
   { id: "U", tokens: ["u", "uh"] },
 ];
