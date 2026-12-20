@@ -35,6 +35,7 @@ const ui = {
   ribbon: byId("ribbon"),
   hearts: byId("hearts"),
   micNote: byId("mic-note"),
+  hearLog: byId("hear-log"),
   mic: byId("mic-select"),
   speaker: byId("speaker-select"),
   soundNote: byId("sound-note"),
@@ -102,6 +103,7 @@ let deadlineTimer = 0;
 let armTimer = 0;
 let pending = 0;
 let raf = 0;
+const hearLines = [];
 
 function byId(id) {
   const node = document.getElementById(id);
@@ -116,10 +118,34 @@ function showScreen(name) {
   document.body.dataset.screen = playing ? "play" : name;
   ui.hud.hidden = !playing;
   ui.banners.hidden = !playing;
+  ui.hearLog.hidden = !playing;
   if (!playing) {
     ui.micNote.hidden = true;
+    ui.hearLog.textContent = "";
     ui.timer.classList.remove("urgent");
   }
+}
+
+function clipHear(text) {
+  return String(text || "").replace(/\s+/g, " ").trim().slice(0, 48);
+}
+
+function hearLog(kind, extra) {
+  const target = players[active] && players[active].sign;
+  const row = {
+    kind,
+    target: target ? target.id : "",
+    round: roundId,
+    ...extra,
+  };
+  hearLines.push(row);
+  if (hearLines.length > 40) hearLines.shift();
+  console.log("[mamut]", row);
+  ui.hearLog.textContent = hearLines.slice(-4).map((line) => {
+    const heard = line.heard ? `"${line.heard}"` : "";
+    const why = line.why ? ` · ${line.why}` : "";
+    return `${line.target || "-"} ${heard} ${line.kind}${why}`;
+  }).join("\n");
 }
 
 function idleScene() {
@@ -305,6 +331,7 @@ function failMic() {
   speechOk = false;
   if (document.body.dataset.screen !== "play") return;
   ui.micNote.hidden = false;
+  hearLog("error", { why: "no hay micro" });
 }
 
 function ensureRec() {
@@ -322,29 +349,32 @@ function ensureRec() {
       sealedCount = 0;
     }
     heardCount = event.results.length;
-    if (!listening || !sessionReady || performance.now() < deafUntil) {
-      sealedCount = heardCount;
-      return;
-    }
     let newest = -1;
     for (let i = sealedCount; i < event.results.length; i += 1) newest = i;
-    if (newest < 0) return;
-    const alts = event.results[newest];
+    const alts = newest >= 0 ? event.results[newest] : null;
+    const top = alts && alts[0] ? clipHear(alts[0].transcript) : "";
     const target = players[active] && players[active].sign;
-    if (!target || !alts || !alts.length) return;
-    const top = alts[0].transcript || "";
+    if (!listening || !sessionReady || performance.now() < deafUntil) {
+      sealedCount = heardCount;
+      if (top) hearLog("sordo", { heard: top, why: "aún no escucho este turno" });
+      return;
+    }
+    if (newest < 0 || !target || !alts || !alts.length) return;
     if (echoSign && echoSign.id !== target.id
       && judge(top, echoSign, pool) === "correct"
       && judge(top, target, pool) !== "correct") {
+      hearLog("ignora", { heard: top, why: `resto de ${echoSign.id}` });
       return;
     }
     if (shortUtterance(top) && judge(top, target, pool) === "correct") {
+      hearLog("bien", { heard: top });
       onHear(top);
       return;
     }
     for (let j = 1; j < alts.length; j += 1) {
-      const alt = alts[j].transcript || "";
+      const alt = clipHear(alts[j].transcript);
       if (shortUtterance(alt) && judge(alt, target, pool) === "correct") {
+        hearLog("bien", { heard: alt, why: "otra lectura" });
         onHear(alt);
         return;
       }
@@ -353,13 +383,30 @@ function ensureRec() {
     // has finished, and it heard one pool word. Leftover results, interim
     // guesses, and longer room speech stay ignored. Confidence 0 means the
     // engine did not report one; that is not a low score.
-    if (!alts.isFinal || !solePoolWord(top)) return;
-    if (!heardSpeech) return;
+    if (!alts.isFinal) {
+      if (top) hearLog("espera", { heard: top, why: "aún habla" });
+      return;
+    }
+    if (!solePoolWord(top)) {
+      hearLog("ignora", { heard: top, why: "no es del juego" });
+      return;
+    }
+    if (!heardSpeech) {
+      hearLog("ignora", { heard: top, why: "sin voz en este turno" });
+      return;
+    }
     const confidence = alts[0].confidence;
-    if (typeof confidence === "number" && confidence > 0 && confidence < 0.6) return;
-    if (judge(top, target, pool) === "wrong") onHear(top);
+    if (typeof confidence === "number" && confidence > 0 && confidence < 0.6) {
+      hearLog("ignora", { heard: top, why: "poca seguridad" });
+      return;
+    }
+    if (judge(top, target, pool) === "wrong") {
+      hearLog("mal", { heard: top });
+      onHear(top);
+    }
   };
   rec.onerror = (event) => {
+    hearLog("error", { why: event.error || "micro" });
     const dead = event.error === "not-allowed"
       || event.error === "service-not-allowed"
       || event.error === "audio-capture"
@@ -479,6 +526,7 @@ function beginRound() {
   renderHearts();
   applyLayout(false);
   renderClock(0);
+  hearLog("turno", { why: "a decir" });
   ui.micNote.hidden = true;
   listenRound = id;
   heardSpeech = false;
@@ -534,7 +582,10 @@ function finishRound(outcome) {
       mark.hidden = false;
       mark.src = "img/cross.png";
     }
-    if (outcome === "timeout") ui.seconds.textContent = "00";
+    if (outcome === "timeout") {
+      ui.seconds.textContent = "00";
+      hearLog("tiempo", { why: "se acabó" });
+    }
     world.classList.add("danger");
     mammoth.classList.add("stomp");
     playFail();
