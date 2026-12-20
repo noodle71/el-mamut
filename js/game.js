@@ -9,7 +9,6 @@ const SINK_KEY = "mamut-speaker";
 const world = byId("world");
 const party = byId("party");
 const mammoth = byId("mammoth");
-const pad = byId("pad");
 const live = byId("live");
 
 const screens = {
@@ -118,7 +117,6 @@ function showScreen(name) {
   ui.hud.hidden = !playing;
   ui.banners.hidden = !playing;
   if (!playing) {
-    pad.hidden = true;
     ui.micNote.hidden = true;
     ui.timer.classList.remove("urgent");
   }
@@ -315,9 +313,7 @@ function playLose() {
 function failMic() {
   speechOk = false;
   if (document.body.dataset.screen !== "play") return;
-  showPad(true);
   ui.micNote.hidden = false;
-  if (!settled) startClock(roundId);
 }
 
 function ensureRec() {
@@ -391,7 +387,6 @@ function ensureRec() {
     heardCount = 0;
     sealedCount = 0;
     if (document.body.dataset.screen === "play" && listening) {
-      showPad(false);
       ui.micNote.hidden = true;
       startClock(listenRound);
     }
@@ -469,21 +464,6 @@ function stopHearing() {
   try { rec.stop(); } catch { /* already stopped */ }
 }
 
-function showPad(on) {
-  pad.hidden = !on;
-}
-
-function buildPad() {
-  pad.replaceChildren();
-  for (const entry of pool) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = entry.id;
-    button.addEventListener("click", () => onHear(entry.tokens[0]));
-    pad.appendChild(button);
-  }
-}
-
 function startClock(id) {
   if (id !== roundId || clockFor === id) return;
   clockFor = id;
@@ -508,38 +488,31 @@ function beginRound() {
   renderHearts();
   applyLayout(false);
   renderClock(0);
-  if (speechOk) {
-    showPad(false);
-    ui.micNote.hidden = true;
-    listenRound = id;
-    heardSpeech = false;
-    holdRestart = false;
-    startAfterEnd = false;
-    listening = true;
-    deafUntil = performance.now() + 700;
-    if (stopping) {
-      startAfterEnd = true;
-      holdRestart = true;
-    } else if (!engineRunning) {
-      heardCount = 0;
-      sealedCount = 0;
-      sessionReady = false;
-      startEngine();
-    } else {
-      sealedCount = heardCount;
-    }
-    if (engineRunning && sessionReady && !startAfterEnd) {
-      startClock(id);
-    } else {
-      armTimer = window.setTimeout(() => {
-        startClock(id);
-        if (!engineRunning) failMic();
-      }, 1200);
-    }
+  ui.micNote.hidden = true;
+  listenRound = id;
+  heardSpeech = false;
+  holdRestart = false;
+  startAfterEnd = false;
+  listening = true;
+  deafUntil = performance.now() + 700;
+  if (stopping) {
+    startAfterEnd = true;
+    holdRestart = true;
+  } else if (!engineRunning) {
+    heardCount = 0;
+    sealedCount = 0;
+    sessionReady = false;
+    startEngine();
   } else {
-    showPad(true);
-    ui.micNote.hidden = false;
+    sealedCount = heardCount;
+  }
+  if (engineRunning && sessionReady && !startAfterEnd) {
     startClock(id);
+  } else {
+    armTimer = window.setTimeout(() => {
+      if (engineRunning) startClock(id);
+      else failMic();
+    }, 1200);
   }
 }
 
@@ -617,7 +590,6 @@ function onHear(text) {
 function endGame(won) {
   stopHearing();
   clearRoundTimers();
-  showPad(false);
   world.classList.add(won ? "won" : "lost");
   if (won) {
     escapeProgress = ESCAPE_STEPS;
@@ -785,7 +757,7 @@ function playTest() {
 function testMic() {
   const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Ctor) {
-    ui.soundNote.textContent = "Este navegador no puede oír. Al jugar salen carteles para tocar.";
+    ui.soundNote.textContent = "Este navegador no puede oír. Hace falta un micrófono para jugar.";
     return;
   }
   stopHearing();
@@ -846,7 +818,6 @@ function beginEscape(count) {
     photo: shots[index] || null,
   }));
   resetProgress();
-  buildPad();
   live.textContent = "";
   world.classList.remove("won", "lost", "danger");
   beginRound();
@@ -968,6 +939,12 @@ function toggleVowels() {
 }
 
 ui.play.addEventListener("click", () => {
+  const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Ctor) {
+    ui.fileHint.hidden = false;
+    ui.fileHint.textContent = "Este navegador no puede oír. Abridlo en Chrome o en Safari. El juego es solo de voz.";
+    return;
+  }
   armAudio();
   const savedMic = stored(MIC_KEY);
   if (savedMic) holdMic(savedMic).catch(() => store(MIC_KEY, ""));
@@ -1051,13 +1028,6 @@ if (navigator.mediaDevices?.addEventListener) {
     if (document.body.dataset.screen === "sound") listDevices();
   });
 }
-
-document.addEventListener("keydown", (event) => {
-  if (document.body.dataset.screen !== "play") return;
-  if (event.metaKey || event.ctrlKey || event.altKey) return;
-  if (event.repeat || event.key.length !== 1) return;
-  onHear(event.key);
-});
 
 window.addEventListener("resize", () => {
   const screen = document.body.dataset.screen;

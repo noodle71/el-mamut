@@ -294,7 +294,7 @@ img {
   position: absolute;
   z-index: 8;
   left: 50%;
-  bottom: calc(15vh + 84px);
+  bottom: 11vh;
   transform: translateX(-50%);
   margin: 0;
   padding: 8px 14px;
@@ -304,31 +304,6 @@ img {
   background: rgba(28, 18, 12, 0.9);
   border: 3px solid #c9a36a;
   border-radius: 12px;
-}
-
-#pad {
-  position: absolute;
-  z-index: 8;
-  left: 50%;
-  bottom: 15vh;
-  transform: translateX(-50%);
-  width: min(760px, 92vw);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
-}
-
-#pad button {
-  width: 68px;
-  height: 64px;
-  padding: 0 0 6px;
-  border: 0;
-  background: url("../img/sign.png") center / 100% 100% no-repeat;
-  color: var(--gold);
-  font-family: "Arial Black", Impact, sans-serif;
-  font-size: 1.55rem;
-  text-shadow: 0 2px 0 #3a2414;
 }
 
 .card {
