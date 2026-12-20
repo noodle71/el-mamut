@@ -5,6 +5,7 @@ const ESCAPE_STEPS = 4;
 const START_GAP = 3;
 const MIC_KEY = "mamut-mic";
 const SINK_KEY = "mamut-speaker";
+const LOG_KEY = "mamut-hear-log";
 
 const world = byId("world");
 const party = byId("party");
@@ -41,6 +42,7 @@ const ui = {
   soundNote: byId("sound-note"),
   micTest: byId("sound-mic-test"),
   speakerTest: byId("sound-speaker-test"),
+  hearLogBtn: byId("hear-log-btn"),
   soundClose: byId("sound-close"),
   photoTitle: byId("photo-title"),
   photoHint: byId("photo-hint"),
@@ -118,7 +120,7 @@ function showScreen(name) {
   document.body.dataset.screen = playing ? "play" : name;
   ui.hud.hidden = !playing;
   ui.banners.hidden = !playing;
-  ui.hearLog.hidden = !playing;
+  ui.hearLog.hidden = !(playing && hearLogOn());
   if (!playing) {
     ui.micNote.hidden = true;
     ui.hearLog.textContent = "";
@@ -130,7 +132,26 @@ function clipHear(text) {
   return String(text || "").replace(/\s+/g, " ").trim().slice(0, 48);
 }
 
+function hearLogOn() {
+  return stored(LOG_KEY) === "1";
+}
+
+function syncHearLogBtn() {
+  const on = hearLogOn();
+  ui.hearLogBtn.setAttribute("aria-pressed", String(on));
+  ui.hearLogBtn.textContent = on ? "Ocultar lo que oigo" : "Ver lo que oigo";
+}
+
+function toggleHearLog() {
+  store(LOG_KEY, hearLogOn() ? "" : "1");
+  syncHearLogBtn();
+  const playing = document.body.dataset.screen === "play";
+  ui.hearLog.hidden = !(playing && hearLogOn());
+  if (ui.hearLog.hidden) ui.hearLog.textContent = "";
+}
+
 function hearLog(kind, extra) {
+  if (!hearLogOn()) return;
   const target = players[active] && players[active].sign;
   const row = {
     kind,
@@ -1065,6 +1086,7 @@ ui.speakerTest.addEventListener("click", () => {
   armAudio();
   applySink().then(() => playTest());
 });
+ui.hearLogBtn.addEventListener("click", toggleHearLog);
 if (navigator.mediaDevices?.addEventListener) {
   navigator.mediaDevices.addEventListener("devicechange", () => {
     if (document.body.dataset.screen === "sound") listDevices();
@@ -1080,5 +1102,6 @@ window.addEventListener("resize", () => {
 if (location.protocol === "file:") ui.fileHint.hidden = false;
 
 fillCounts();
+syncHearLogBtn();
 showScreen("title");
 idleScene();
