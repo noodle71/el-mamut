@@ -140,6 +140,12 @@ img {
   text-shadow: 0 4px 0 #3a2414;
 }
 
+body[data-mode="syllables"] #big-glyph,
+body[data-mode="words"] #big-glyph {
+  font-size: clamp(26px, 4.2vw, 54px);
+  letter-spacing: 0.04em;
+}
+
 #ribbon {
   height: clamp(58px, 8.4vh, 84px);
   width: auto;
@@ -327,6 +333,8 @@ body[data-screen="end"] .card {
   transform: translateX(-50%);
   width: min(440px, 68vw);
   padding: 14px 18px 12px;
+  max-height: 92vh;
+  overflow: auto;
 }
 
 body[data-screen="end"] .card h2 { font-size: 1.55rem; }

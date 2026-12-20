@@ -1,11 +1,23 @@
-import { judge, poolFor, tokenize } from "./hearing.js?v=2";
+import { judge, poolFor, tokenize, MODES } from "./hearing.js?v=3";
 
-const ROUND_MS = 5000;
-const ESCAPE_STEPS = 4;
-const START_GAP = 3;
+const LEVELS = [
+  { time: 6000, cave: 5, lives: 4, maxLetters: 3 },
+  { time: 5000, cave: 6, lives: 3, maxLetters: 4 },
+  { time: 4500, cave: 6, lives: 3, maxLetters: 4 },
+  { time: 4000, cave: 7, lives: 3, maxLetters: 5 },
+  { time: 3000, cave: 8, lives: 2, maxLetters: 5 },
+];
 const MIC_KEY = "mamut-mic";
 const SINK_KEY = "mamut-speaker";
 const LOG_KEY = "mamut-hear-log";
+const MODE_KEY = "mamut-mode";
+const LEVEL_KEY = "mamut-level";
+const MODE_LABEL = {
+  letters: "Letras y números",
+  numbers: "Solo números",
+  syllables: "Sílabas",
+  words: "Palabras",
+};
 
 const world = byId("world");
 const party = byId("party");
@@ -22,10 +34,13 @@ const screens = {
 
 const ui = {
   play: byId("play-btn"),
-  vowels: byId("vowels-btn"),
+  mode: byId("mode-btn"),
   counts: byId("counts"),
   endTitle: byId("end-title"),
+  endLevel: byId("end-level"),
   again: byId("again"),
+  harder: byId("harder"),
+  easier: byId("easier"),
   change: byId("change"),
   fileHint: byId("file-hint"),
   hud: byId("hud"),
@@ -57,8 +72,12 @@ const ui = {
   photoConfirm: document.querySelector(".photo-confirm"),
 };
 
-let withLetters = true;
-let pool = poolFor(true);
+let mode = "letters";
+let level = 1;
+let roundMs = 5000;
+let caveSteps = 5;
+let startLives = 3;
+let pool = poolFor("letters", 3);
 let players = [];
 let pendingCount = 0;
 let photoIndex = 0;
@@ -72,8 +91,8 @@ let escapeProgress = 0;
 // the mammoth one step left. The group stays. gapSteps tracks the remaining
 // hearts until the last one, when the mammoth closes the distance the group
 // already ran and touches them.
-let lives = START_GAP;
-let gapSteps = START_GAP;
+let lives = startLives;
+let gapSteps = startLives;
 let speechOk = false;
 let wantMic = false;
 let engineRunning = false;
@@ -169,6 +188,51 @@ function hearLog(kind, extra) {
   }).join("\n");
 }
 
+function clampLevel(n) {
+  const value = Number(n);
+  if (!Number.isFinite(value)) return 1;
+  return Math.max(1, Math.min(LEVELS.length, Math.round(value)));
+}
+
+function applyRules() {
+  const spec = LEVELS[level - 1] || LEVELS[0];
+  roundMs = spec.time;
+  caveSteps = spec.cave;
+  startLives = spec.lives;
+  pool = poolFor(mode, spec.maxLetters);
+  document.body.dataset.mode = mode;
+}
+
+function loadRules() {
+  const savedMode = stored(MODE_KEY);
+  if (MODES.includes(savedMode)) mode = savedMode;
+  level = clampLevel(stored(LEVEL_KEY) || 1);
+  applyRules();
+}
+
+function syncModeBtn() {
+  ui.mode.textContent = MODE_LABEL[mode];
+}
+
+function cycleMode() {
+  const index = Math.max(0, MODES.indexOf(mode));
+  mode = MODES[(index + 1) % MODES.length];
+  store(MODE_KEY, mode);
+  applyRules();
+  syncModeBtn();
+}
+
+function setLevel(next) {
+  level = clampLevel(next);
+  store(LEVEL_KEY, String(level));
+  applyRules();
+}
+
+function levelLine() {
+  const secs = String(roundMs / 1000).replace(".", ",");
+  return `Nivel ${level} · ${MODE_LABEL[mode]} · ${secs} s · ${caveSteps} a la cueva`;
+}
+
 function idleScene() {
   party.replaceChildren();
   party.classList.remove("running");
@@ -191,7 +255,7 @@ function metrics() {
   const w = world.clientWidth || 1280;
   const h = world.clientHeight || 720;
   const n = Math.max(1, players.length);
-  const slots = ESCAPE_STEPS + START_GAP;
+  const slots = caveSteps + startLives;
   const margin = Math.max(10, w * 0.015);
   const caveX = Math.max(8, w * 0.07);
   const mammothWidth = Math.min(w * 0.3, h * 0.48);
@@ -206,8 +270,8 @@ function metrics() {
   const partyWidth = n * person + Math.max(0, n - 1) * gap;
   const free = Math.max(slots * 12, w - margin - mammothWidth - partyWidth - caveX);
   const step = free / slots;
-  const groupX = caveX + (ESCAPE_STEPS - escapeProgress) * step;
-  const mammothX = caveX + partyWidth + (ESCAPE_STEPS + gapSteps) * step;
+  const groupX = caveX + (caveSteps - escapeProgress) * step;
+  const mammothX = caveX + partyWidth + (caveSteps + gapSteps) * step;
   const ground = Math.max(72, h * 0.2);
   return { person, gap, partyWidth, mammothWidth, groupX, mammothX, ground };
 }
@@ -231,9 +295,9 @@ function applyLayout(animate) {
 }
 
 function renderHearts() {
-  const shown = Math.max(0, Math.min(START_GAP, lives));
+  const shown = Math.max(0, Math.min(startLives, lives));
   ui.hearts.replaceChildren();
-  for (let i = 0; i < START_GAP; i += 1) {
+  for (let i = 0; i < startLives; i += 1) {
     const img = document.createElement("img");
     img.src = i < shown ? "img/heart.png" : "img/heart-empty.png";
     img.alt = "";
@@ -275,9 +339,14 @@ function renderParty() {
   const current = players[active];
   if (!current) return;
   ui.big.textContent = current.sign.id;
-  const letter = /[AEIOU]/.test(current.sign.id);
-  ui.ribbon.src = letter ? "img/ribbon-letter.png" : "img/ribbon-number.png";
-  ui.ribbon.alt = letter ? "Encuentra la letra" : "Encuentra el número";
+  if (mode === "syllables" || mode === "words") {
+    ui.ribbon.hidden = true;
+  } else {
+    ui.ribbon.hidden = false;
+    const letter = mode === "letters" && /[AEIOU]/.test(current.sign.id);
+    ui.ribbon.src = letter ? "img/ribbon-letter.png" : "img/ribbon-number.png";
+    ui.ribbon.alt = letter ? "Encuentra la letra" : "Encuentra el número";
+  }
 }
 
 function drawSign(avoidIds) {
@@ -295,7 +364,7 @@ function dealSigns() {
 }
 
 function renderClock(elapsed) {
-  const left = Math.max(0, ROUND_MS - elapsed);
+  const left = Math.max(0, roundMs - elapsed);
   const secs = Math.ceil(left / 1000);
   ui.seconds.textContent = String(secs).padStart(2, "0");
   ui.timer.classList.toggle("urgent", left > 0 && left <= 1000);
@@ -527,7 +596,7 @@ function startClock(id) {
   if (id !== roundId || clockFor === id) return;
   clockFor = id;
   const t0 = performance.now();
-  deadlineTimer = window.setTimeout(() => finishRound("timeout"), ROUND_MS);
+  deadlineTimer = window.setTimeout(() => finishRound("timeout"), roundMs);
   const tick = (now) => {
     if (id !== roundId || settled) return;
     renderClock(now - t0);
@@ -614,7 +683,7 @@ function finishRound(outcome) {
   }
   renderHearts();
   applyLayout(true);
-  const result = lives <= 0 ? "lose" : escapeProgress >= ESCAPE_STEPS ? "win" : "next";
+  const result = lives <= 0 ? "lose" : escapeProgress >= caveSteps ? "win" : "next";
   pending = window.setTimeout(() => {
     world.classList.remove("danger");
     mammoth.classList.remove("stomp");
@@ -655,7 +724,7 @@ function endGame(won) {
   clearRoundTimers();
   world.classList.add(won ? "won" : "lost");
   if (won) {
-    escapeProgress = ESCAPE_STEPS;
+    escapeProgress = caveSteps;
     applyLayout(true);
     playWin();
     ui.endTitle.textContent = "Habéis llegado a la cueva.";
@@ -665,13 +734,16 @@ function endGame(won) {
     ui.endTitle.textContent = "El mamut os ha alcanzado.";
     live.textContent = "El mamut os ha alcanzado.";
   }
+  ui.endLevel.textContent = levelLine();
+  ui.easier.hidden = level <= 1;
+  ui.harder.hidden = level >= LEVELS.length;
   showScreen("end");
 }
 
 function resetProgress() {
   escapeProgress = 0;
-  lives = START_GAP;
-  gapSteps = START_GAP;
+  lives = startLives;
+  gapSteps = startLives;
   active = players.length - 1;
   dealSigns();
   renderHearts();
@@ -874,7 +946,7 @@ function openSound() {
 }
 
 function beginEscape(count) {
-  pool = poolFor(withLetters);
+  applyRules();
   players = Array.from({ length: count }, (_, index) => ({
     sprite: (index % 4) + 1,
     sign: pool[0],
@@ -995,10 +1067,10 @@ function fillCounts() {
   }
 }
 
-function toggleVowels() {
-  withLetters = !withLetters;
-  ui.vowels.setAttribute("aria-pressed", String(withLetters));
-  ui.vowels.textContent = withLetters ? "Con vocales" : "Solo números";
+function replayAt(nextLevel) {
+  setLevel(nextLevel);
+  armHearing();
+  replay();
 }
 
 ui.play.addEventListener("click", () => {
@@ -1013,11 +1085,10 @@ ui.play.addEventListener("click", () => {
   if (savedMic) holdMic(savedMic).catch(() => store(MIC_KEY, ""));
   showScreen("count");
 });
-ui.vowels.addEventListener("click", toggleVowels);
-ui.again.addEventListener("click", () => {
-  armHearing();
-  replay();
-});
+ui.mode.addEventListener("click", cycleMode);
+ui.again.addEventListener("click", () => replayAt(level));
+ui.harder.addEventListener("click", () => replayAt(level + 1));
+ui.easier.addEventListener("click", () => replayAt(level - 1));
 ui.change.addEventListener("click", () => {
   stopHearing();
   stopCamera();
@@ -1102,6 +1173,8 @@ window.addEventListener("resize", () => {
 if (location.protocol === "file:") ui.fileHint.hidden = false;
 
 fillCounts();
+loadRules();
+syncModeBtn();
 syncHearLogBtn();
 showScreen("title");
 idleScene();

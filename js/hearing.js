@@ -1,4 +1,4 @@
-// Closed vocabulary for a 4- and 5-year-old group.
+// Closed vocabulary for a 4- to 6-year-old group.
 // The recognizer must match a whole word: "tres" is not the letter E.
 
 export const NUMBERS = [
@@ -18,10 +18,61 @@ export const LETTERS = [
   { id: "U", tokens: ["u", "uh"] },
 ];
 
-export const POOL = [...NUMBERS, ...LETTERS];
+function syl(id) {
+  const base = id.toLowerCase();
+  return { id: base, tokens: [base, `${base}${base.slice(-1)}`] };
+}
 
-export function poolFor(withLetters) {
-  return withLetters ? POOL : NUMBERS;
+function word(display, extra = []) {
+  const plain = tokenize(display)[0] || display.toLowerCase();
+  const extras = extra.flatMap((item) => tokenize(item));
+  return { id: display, tokens: [...new Set([plain, ...extras])] };
+}
+
+export const SYLLABLES = [
+  "ma", "me", "mi", "mo", "mu",
+  "pa", "pe", "pi", "po", "pu",
+  "ta", "te", "ti", "to", "tu",
+  "sa", "se", "si", "so", "su",
+  "la", "le", "li", "lo", "lu",
+  "na", "ne", "ni", "no", "nu",
+  "ca", "co", "cu",
+  "da", "de", "di", "do", "du",
+  "ba", "be", "bi", "bo", "bu",
+  "fa", "fe", "fi", "fo", "fu",
+  "ga", "go", "gu",
+  "ja", "je", "ji", "jo", "ju",
+].map(syl);
+
+const ma = SYLLABLES.find((entry) => entry.id === "ma");
+if (ma) ma.tokens.push("mas", "mah");
+
+export const WORDS = [
+  word("sol"), word("pan"), word("mar"), word("uva"), word("oso"),
+  word("pez"), word("sal"), word("luz"), word("pie"), word("río"),
+  word("ave"),
+  word("casa"), word("mesa"), word("cama"), word("gato"), word("luna"),
+  word("boca"), word("mano"), word("nido"), word("sopa"), word("vaca"),
+  word("pato"), word("rana"), word("lobo"), word("nube"), word("vaso"),
+  word("pera"), word("mamá", ["mama", "mami"]), word("papá", ["papa", "papi"]),
+  word("nene"), word("nena"), word("flor"), word("agua"), word("auto"),
+  word("perro"), word("silla"), word("leche"), word("playa"), word("cielo"),
+  word("niño", ["nino", "nené"]), word("niña", ["nina"]),
+  word("árbol", ["arbol"]), word("limón", ["limon"]), word("fuego"),
+  word("tigre"), word("ratón", ["raton"]),
+];
+
+export const MODES = ["letters", "numbers", "syllables", "words"];
+
+export function letterCount(id) {
+  return tokenize(id).join("").length;
+}
+
+export function poolFor(mode, maxLetters = 5) {
+  if (mode === "numbers") return NUMBERS;
+  if (mode === "letters") return [...NUMBERS, ...LETTERS];
+  if (mode === "syllables") return SYLLABLES;
+  return WORDS.filter((entry) => letterCount(entry.id) <= maxLetters);
 }
 
 export function tokenize(text) {

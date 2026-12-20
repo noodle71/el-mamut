@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#1a120e">
     <title>El mamut</title>
-    <link rel="stylesheet" href="css/style.css?v=10">
+    <link rel="stylesheet" href="css/style.css?v=11">
   </head>
   <body data-screen="title">
     <div id="world">
@@ -37,13 +37,13 @@
 
       <section id="screen-title" class="card">
         <h1>El mamut</h1>
-        <p>Decid el número o la letra del cartel grande antes de que pasen 5 segundos. Si acertáis, corréis a la cueva. Si falláis, el mamut da un paso y se apaga un corazón.</p>
-        <p class="hint">Brilla quien le toca. Si lo dice otro, también vale. El juego se juega con la voz. Antes de jugar, cada uno puede hacerse una foto para la cabeza.</p>
+        <p>Decid lo que pone el cartel grande antes de que se acabe el tiempo. Si acertáis, corréis a la cueva. Si falláis, el mamut da un paso y se apaga un corazón.</p>
+        <p class="hint">Brilla quien le toca. Si lo dice otro, también vale. El juego se juega con la voz. Al terminar podéis repetir, subirlo o bajarlo.</p>
         <div class="row">
           <button type="button" id="play-btn">Jugar</button>
         </div>
         <div class="row">
-          <button type="button" id="vowels-btn" class="ghost" aria-pressed="true">Con vocales</button>
+          <button type="button" id="mode-btn" class="ghost">Letras y números</button>
         </div>
         <div class="row">
           <button type="button" class="ghost sound-open">Sonido</button>
@@ -87,8 +87,15 @@
 
       <section id="screen-end" class="card" hidden>
         <h2 id="end-title">El mamut os ha alcanzado.</h2>
+        <p id="end-level" class="hint"></p>
         <div class="row">
           <button type="button" id="again">Otra vez</button>
+        </div>
+        <div class="row">
+          <button type="button" id="harder">Más difícil</button>
+        </div>
+        <div class="row">
+          <button type="button" id="easier" class="ghost">Más fácil</button>
         </div>
         <div class="row">
           <button type="button" id="change" class="ghost">Cambiar fila</button>
@@ -124,6 +131,6 @@
     </div>
 
     <p id="live" class="sr" aria-live="polite"></p>
-    <script type="module" src="js/game.js?v=13"></script>
+    <script type="module" src="js/game.js?v=14"></script>
   </body>
 </html>
