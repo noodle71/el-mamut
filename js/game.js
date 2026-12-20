@@ -200,22 +200,9 @@ function renderParty() {
   players.forEach((player, index) => {
     const person = document.createElement("div");
     person.className = index === active ? "person active" : "person";
-    const sign = document.createElement("div");
-    sign.className = "sign";
-    const board = document.createElement("img");
-    board.className = "board";
-    board.src = "img/sign.png";
-    board.alt = "";
-    const glyph = document.createElement("span");
-    glyph.className = "glyph";
-    glyph.textContent = player.sign.id;
-    const mark = document.createElement("img");
-    mark.className = "mark";
-    mark.alt = "";
-    mark.hidden = true;
-    sign.append(board, glyph, mark);
-    if (index === active) sign.setAttribute("aria-label", `Cartel ${player.sign.id}`);
-    else sign.setAttribute("aria-hidden", "true");
+    if (index === active) {
+      person.setAttribute("aria-label", `Le toca decir ${player.sign.id}`);
+    }
     person.dataset.sprite = String(player.sprite);
     const body = document.createElement("div");
     body.className = "body";
@@ -231,7 +218,11 @@ function renderParty() {
       face.src = player.photo;
       body.appendChild(face);
     }
-    person.append(sign, body);
+    const mark = document.createElement("img");
+    mark.className = "mark";
+    mark.alt = "";
+    mark.hidden = true;
+    person.append(body, mark);
     party.appendChild(person);
   });
   const current = players[active];
