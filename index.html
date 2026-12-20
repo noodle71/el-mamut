@@ -38,7 +38,7 @@
       <section id="screen-title" class="card">
         <h1>El mamut</h1>
         <p>Decid lo que pone el cartel grande antes de que se acabe el tiempo. Si acertáis, corréis a la cueva. Si falláis, el mamut da un paso y se apaga un corazón.</p>
-        <p class="hint">Brilla quien le toca. Si lo dice otro, también vale. El juego se juega con la voz. Al terminar podéis repetir, subirlo o bajarlo.</p>
+        <p class="hint">Brilla quien le toca. Si lo dice otro, también vale. El juego se juega con la voz. Si os va bien, pone sílabas o palabras y menos tiempo. Si os cuesta, os ayuda. Al terminar, en unos segundos sigue solo.</p>
         <div class="row">
           <button type="button" id="play-btn">Jugar</button>
         </div>
@@ -88,15 +88,7 @@
       <section id="screen-end" class="card" hidden>
         <h2 id="end-title">El mamut os ha alcanzado.</h2>
         <p id="end-level" class="hint"></p>
-        <div class="row">
-          <button type="button" id="again">Otra vez</button>
-        </div>
-        <div class="row">
-          <button type="button" id="harder">Más difícil</button>
-        </div>
-        <div class="row">
-          <button type="button" id="easier" class="ghost">Más fácil</button>
-        </div>
+        <p id="end-next" class="hint"></p>
         <div class="row">
           <button type="button" id="change" class="ghost">Cambiar fila</button>
         </div>
@@ -131,6 +123,6 @@
     </div>
 
     <p id="live" class="sr" aria-live="polite"></p>
-    <script type="module" src="js/game.js?v=14"></script>
+    <script type="module" src="js/game.js?v=15"></script>
   </body>
 </html>

@@ -62,7 +62,7 @@ export const WORDS = [
   word("tigre"), word("ratón", ["raton"]),
 ];
 
-export const MODES = ["letters", "numbers", "syllables", "words"];
+export const MODES = ["numbers", "letters", "syllables", "words"];
 
 export function letterCount(id) {
   return tokenize(id).join("").length;

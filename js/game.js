@@ -1,20 +1,18 @@
-import { judge, poolFor, tokenize, MODES } from "./hearing.js?v=3";
+import { judge, poolFor, tokenize, MODES } from "./hearing.js?v=4";
 
-const LEVELS = [
-  { time: 6000, cave: 5, lives: 4, maxLetters: 3 },
-  { time: 5000, cave: 6, lives: 3, maxLetters: 4 },
-  { time: 4500, cave: 6, lives: 3, maxLetters: 4 },
-  { time: 4000, cave: 7, lives: 3, maxLetters: 5 },
-  { time: 3000, cave: 8, lives: 2, maxLetters: 5 },
-];
+const MIN_MS = 3000;
+const MAX_MS = 8000;
+const STEP_MS = 1000;
+const AUTO_NEXT_MS = 8000;
 const MIC_KEY = "mamut-mic";
 const SINK_KEY = "mamut-speaker";
 const LOG_KEY = "mamut-hear-log";
 const MODE_KEY = "mamut-mode";
-const LEVEL_KEY = "mamut-level";
+const TIME_KEY = "mamut-time";
+const WORD_KEY = "mamut-word-len";
 const MODE_LABEL = {
+  numbers: "Números",
   letters: "Letras y números",
-  numbers: "Solo números",
   syllables: "Sílabas",
   words: "Palabras",
 };
@@ -38,9 +36,7 @@ const ui = {
   counts: byId("counts"),
   endTitle: byId("end-title"),
   endLevel: byId("end-level"),
-  again: byId("again"),
-  harder: byId("harder"),
-  easier: byId("easier"),
+  endNext: byId("end-next"),
   change: byId("change"),
   fileHint: byId("file-hint"),
   hud: byId("hud"),
@@ -72,12 +68,16 @@ const ui = {
   photoConfirm: document.querySelector(".photo-confirm"),
 };
 
-let mode = "letters";
-let level = 1;
-let roundMs = 5000;
+let mode = "numbers";
+let maxLetters = 3;
+let roundMs = 6000;
 let caveSteps = 5;
 let startLives = 3;
-let pool = poolFor("letters", 3);
+let pool = poolFor("numbers", 3);
+let roundHits = 0;
+let roundMisses = 0;
+let autoNextTimer = 0;
+let autoNextTick = 0;
 let players = [];
 let pendingCount = 0;
 let photoIndex = 0;
@@ -133,6 +133,7 @@ function byId(id) {
 }
 
 function showScreen(name) {
+  if (name !== "end" && name !== "sound") clearAutoNext();
   for (const el of Object.values(screens)) el.hidden = true;
   if (name && screens[name]) screens[name].hidden = false;
   const playing = name === null;
@@ -188,25 +189,25 @@ function hearLog(kind, extra) {
   }).join("\n");
 }
 
-function clampLevel(n) {
-  const value = Number(n);
-  if (!Number.isFinite(value)) return 1;
-  return Math.max(1, Math.min(LEVELS.length, Math.round(value)));
-}
-
 function applyRules() {
-  const spec = LEVELS[level - 1] || LEVELS[0];
-  roundMs = spec.time;
-  caveSteps = spec.cave;
-  startLives = spec.lives;
-  pool = poolFor(mode, spec.maxLetters);
+  const rung = Math.max(0, MODES.indexOf(mode));
+  caveSteps = 5 + rung;
+  startLives = roundMs >= 7000 ? 4 : roundMs <= 3000 ? 2 : 3;
+  pool = poolFor(mode, maxLetters);
   document.body.dataset.mode = mode;
+  store(MODE_KEY, mode);
+  store(TIME_KEY, String(roundMs));
+  store(WORD_KEY, String(maxLetters));
+  syncModeBtn();
 }
 
 function loadRules() {
   const savedMode = stored(MODE_KEY);
   if (MODES.includes(savedMode)) mode = savedMode;
-  level = clampLevel(stored(LEVEL_KEY) || 1);
+  const savedTime = Number(stored(TIME_KEY));
+  if (savedTime >= MIN_MS && savedTime <= MAX_MS) roundMs = savedTime;
+  const savedLen = Number(stored(WORD_KEY));
+  if (savedLen >= 3 && savedLen <= 5) maxLetters = savedLen;
   applyRules();
 }
 
@@ -217,20 +218,78 @@ function syncModeBtn() {
 function cycleMode() {
   const index = Math.max(0, MODES.indexOf(mode));
   mode = MODES[(index + 1) % MODES.length];
-  store(MODE_KEY, mode);
-  applyRules();
-  syncModeBtn();
-}
-
-function setLevel(next) {
-  level = clampLevel(next);
-  store(LEVEL_KEY, String(level));
   applyRules();
 }
 
-function levelLine() {
+function nowLine() {
   const secs = String(roundMs / 1000).replace(".", ",");
-  return `Nivel ${level} · ${MODE_LABEL[mode]} · ${secs} s · ${caveSteps} a la cueva`;
+  const extra = mode === "words" ? ` · ${maxLetters} letras` : "";
+  return `Ahora: ${MODE_LABEL[mode]} · ${secs} s${extra}`;
+}
+
+function promote() {
+  if (mode === "words" && maxLetters < 5) {
+    maxLetters += 1;
+    roundMs = Math.min(MAX_MS, Math.max(5000, roundMs));
+    return;
+  }
+  const index = MODES.indexOf(mode);
+  if (index < MODES.length - 1) {
+    mode = MODES[index + 1];
+    if (mode === "words") maxLetters = 3;
+    roundMs = 5000;
+  }
+}
+
+function demote() {
+  if (mode === "words" && maxLetters > 3) {
+    maxLetters -= 1;
+    roundMs = Math.min(MAX_MS, roundMs + STEP_MS);
+    return;
+  }
+  const index = MODES.indexOf(mode);
+  if (index > 0) {
+    mode = MODES[index - 1];
+    roundMs = 6000;
+  }
+}
+
+function adaptAfterGame(won) {
+  const total = roundHits + roundMisses;
+  const acc = total ? roundHits / total : (won ? 1 : 0);
+  if (won && acc >= 0.7) {
+    promote();
+  } else if (won) {
+    if (roundMs > MIN_MS) roundMs = Math.max(MIN_MS, roundMs - STEP_MS);
+  } else if (roundMs < MAX_MS) {
+    roundMs = Math.min(MAX_MS, roundMs + STEP_MS);
+  } else {
+    demote();
+  }
+  applyRules();
+}
+
+function clearAutoNext() {
+  if (autoNextTimer) window.clearTimeout(autoNextTimer);
+  if (autoNextTick) window.clearInterval(autoNextTick);
+  autoNextTimer = 0;
+  autoNextTick = 0;
+}
+
+function startAutoNext() {
+  clearAutoNext();
+  let left = Math.round(AUTO_NEXT_MS / 1000);
+  ui.endNext.textContent = `Seguimos en ${left}...`;
+  autoNextTick = window.setInterval(() => {
+    left -= 1;
+    if (left <= 0) return;
+    ui.endNext.textContent = `Seguimos en ${left}...`;
+  }, 1000);
+  autoNextTimer = window.setTimeout(() => {
+    clearAutoNext();
+    armHearing();
+    replay();
+  }, AUTO_NEXT_MS);
 }
 
 function idleScene() {
@@ -655,6 +714,7 @@ function finishRound(outcome) {
   const actorEl = party.children[actor];
   const mark = actorEl?.querySelector(".mark");
   if (outcome === "correct") {
+    roundHits += 1;
     escapeProgress += 1;
     actorEl?.classList.add("ok");
     if (mark) {
@@ -665,6 +725,7 @@ function finishRound(outcome) {
     playSuccess();
     live.textContent = "Bien.";
   } else {
+    roundMisses += 1;
     lives -= 1;
     gapSteps = lives <= 0 ? -escapeProgress : lives;
     actorEl?.classList.add("bad");
@@ -734,10 +795,10 @@ function endGame(won) {
     ui.endTitle.textContent = "El mamut os ha alcanzado.";
     live.textContent = "El mamut os ha alcanzado.";
   }
-  ui.endLevel.textContent = levelLine();
-  ui.easier.hidden = level <= 1;
-  ui.harder.hidden = level >= LEVELS.length;
+  adaptAfterGame(won);
+  ui.endLevel.textContent = nowLine();
   showScreen("end");
+  startAutoNext();
 }
 
 function resetProgress() {
@@ -750,6 +811,8 @@ function resetProgress() {
 }
 
 function replay() {
+  roundHits = 0;
+  roundMisses = 0;
   world.classList.remove("won", "lost", "danger");
   resetProgress();
   live.textContent = "";
@@ -936,6 +999,7 @@ function testMic() {
 }
 
 function openSound() {
+  clearAutoNext();
   soundBack = document.body.dataset.screen === "sound"
     ? soundBack
     : (document.body.dataset.screen || "title");
@@ -946,6 +1010,8 @@ function openSound() {
 }
 
 function beginEscape(count) {
+  roundHits = 0;
+  roundMisses = 0;
   applyRules();
   players = Array.from({ length: count }, (_, index) => ({
     sprite: (index % 4) + 1,
@@ -1067,12 +1133,6 @@ function fillCounts() {
   }
 }
 
-function replayAt(nextLevel) {
-  setLevel(nextLevel);
-  armHearing();
-  replay();
-}
-
 ui.play.addEventListener("click", () => {
   const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Ctor) {
@@ -1086,10 +1146,8 @@ ui.play.addEventListener("click", () => {
   showScreen("count");
 });
 ui.mode.addEventListener("click", cycleMode);
-ui.again.addEventListener("click", () => replayAt(level));
-ui.harder.addEventListener("click", () => replayAt(level + 1));
-ui.easier.addEventListener("click", () => replayAt(level - 1));
 ui.change.addEventListener("click", () => {
+  clearAutoNext();
   stopHearing();
   stopCamera();
   clearRoundTimers();
@@ -1110,7 +1168,11 @@ ui.photoBack.addEventListener("click", () => {
 for (const button of document.querySelectorAll(".sound-open")) {
   button.addEventListener("click", openSound);
 }
-ui.soundClose.addEventListener("click", () => showScreen(soundBack || "title"));
+ui.soundClose.addEventListener("click", () => {
+  const back = soundBack || "title";
+  showScreen(back);
+  if (back === "end") startAutoNext();
+});
 ui.mic.addEventListener("change", () => {
   store(MIC_KEY, ui.mic.value);
   if (!ui.mic.value) {
