@@ -29,6 +29,13 @@ function word(display, extra = []) {
   return { id: display, tokens: [...new Set([plain, ...extras])] };
 }
 
+export const SYLLABLES3 = [
+  "pan", "sol", "mar", "sal", "luz", "pez",
+  "col", "mes", "pie", "oso", "uva", "ave",
+  "rio", "las", "los", "con", "una", "fin",
+  "gol", "tal", "ven", "tos", "cal", "mal",
+].map(syl);
+
 export const SYLLABLES = [
   "ma", "me", "mi", "mo", "mu",
   "pa", "pe", "pi", "po", "pu",
@@ -62,7 +69,7 @@ export const WORDS = [
   word("tigre"), word("ratón", ["raton"]),
 ];
 
-export const MODES = ["numbers", "letters", "syllables", "words"];
+export const MODES = ["numbers", "letters", "mixed", "syllables", "syllables3", "words"];
 
 export function letterCount(id) {
   return tokenize(id).join("").length;
@@ -70,8 +77,10 @@ export function letterCount(id) {
 
 export function poolFor(mode, maxLetters = 5) {
   if (mode === "numbers") return NUMBERS;
-  if (mode === "letters") return [...NUMBERS, ...LETTERS];
+  if (mode === "letters") return LETTERS;
+  if (mode === "mixed") return [...NUMBERS, ...LETTERS];
   if (mode === "syllables") return SYLLABLES;
+  if (mode === "syllables3") return SYLLABLES3;
   return WORDS.filter((entry) => letterCount(entry.id) <= maxLetters);
 }
 

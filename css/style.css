@@ -219,7 +219,8 @@ img {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: "Arial Black", Impact, sans-serif;
+  font-family: "Atkinson Hyperlegible", "Verdana", "Trebuchet MS", sans-serif;
+  font-weight: 800;
   font-size: clamp(42px, 6.4vw, 92px);
   line-height: 0.85;
   color: var(--gold);
@@ -227,9 +228,10 @@ img {
 }
 
 body[data-mode="syllables"] #big-glyph,
+body[data-mode="syllables3"] #big-glyph,
 body[data-mode="words"] #big-glyph {
   font-size: clamp(26px, 4.2vw, 54px);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
 #ribbon {

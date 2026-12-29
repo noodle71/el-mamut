@@ -1,4 +1,4 @@
-import { judge, poolFor, tokenize, MODES } from "./hearing.js?v=4";
+import { judge, poolFor, tokenize, MODES } from "./hearing.js?v=5";
 
 const MIN_MS = 3000;
 const MAX_MS = 8000;
@@ -12,8 +12,10 @@ const TIME_KEY = "mamut-time";
 const WORD_KEY = "mamut-word-len";
 const MODE_LABEL = {
   numbers: "Números",
-  letters: "Letras y números",
+  letters: "Letras",
+  mixed: "Letras y números",
   syllables: "Sílabas",
+  syllables3: "Sílabas largas",
   words: "Palabras",
 };
 
@@ -71,12 +73,12 @@ const ui = {
   photoConfirm: document.querySelector(".photo-confirm"),
 };
 
-let mode = "numbers";
+let mode = "mixed";
 let maxLetters = 3;
 let roundMs = 6000;
 let caveSteps = 5;
 let startLives = 3;
-let pool = poolFor("numbers", 3);
+let pool = poolFor("mixed", 3);
 let roundHits = 0;
 let roundMisses = 0;
 let autoNextTimer = 0;
@@ -204,14 +206,15 @@ function applyRules() {
   syncModeBtn();
 }
 
-function loadRules() {
-  const savedMode = stored(MODE_KEY);
-  if (MODES.includes(savedMode)) mode = savedMode;
-  const savedTime = Number(stored(TIME_KEY));
-  if (savedTime >= MIN_MS && savedTime <= MAX_MS) roundMs = savedTime;
-  const savedLen = Number(stored(WORD_KEY));
-  if (savedLen >= 3 && savedLen <= 5) maxLetters = savedLen;
+function startEasy() {
+  mode = "mixed";
+  maxLetters = 3;
+  roundMs = 6000;
   applyRules();
+}
+
+function loadRules() {
+  startEasy();
 }
 
 function syncModeBtn() {
@@ -226,6 +229,12 @@ function cycleMode() {
 
 function nowLine() {
   return `Ahora: ${MODE_LABEL[mode]}`;
+}
+
+function promptText(id) {
+  const text = String(id || "");
+  if (/^[0-9]+$/.test(text)) return text;
+  return text.toLocaleUpperCase("es");
 }
 
 function promote() {
@@ -394,12 +403,12 @@ function renderParty() {
   });
   const current = players[active];
   if (!current) return;
-  ui.big.textContent = current.sign.id;
-  if (mode === "syllables" || mode === "words") {
+  ui.big.textContent = promptText(current.sign.id);
+  if (mode === "syllables" || mode === "syllables3" || mode === "words") {
     ui.ribbon.hidden = true;
   } else {
     ui.ribbon.hidden = false;
-    const letter = mode === "letters" && /[AEIOU]/.test(current.sign.id);
+    const letter = /[AEIOUÁÉÍÓÚ]/.test(current.sign.id);
     ui.ribbon.src = letter ? "img/ribbon-letter.png" : "img/ribbon-number.png";
     ui.ribbon.alt = letter ? "Encuentra la letra" : "Encuentra el número";
   }
@@ -1150,6 +1159,7 @@ ui.play.addEventListener("click", () => {
   armAudio();
   const savedMic = stored(MIC_KEY);
   if (savedMic) holdMic(savedMic).catch(() => store(MIC_KEY, ""));
+  startEasy();
   showScreen("count");
 });
 ui.mode.addEventListener("click", cycleMode);
