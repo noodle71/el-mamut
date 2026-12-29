@@ -42,10 +42,13 @@ const ui = {
   hud: byId("hud"),
   banners: byId("banners"),
   timer: byId("timer"),
-  seconds: byId("seconds"),
+  timeSand: byId("time-sand"),
   big: byId("big-glyph"),
   ribbon: byId("ribbon"),
   hearts: byId("hearts"),
+  trailFill: byId("trail-fill"),
+  trailYou: byId("trail-you"),
+  nextSand: byId("next-sand"),
   micNote: byId("mic-note"),
   hearLog: byId("hear-log"),
   mic: byId("mic-select"),
@@ -222,9 +225,7 @@ function cycleMode() {
 }
 
 function nowLine() {
-  const secs = String(roundMs / 1000).replace(".", ",");
-  const extra = mode === "words" ? ` · ${maxLetters} letras` : "";
-  return `Ahora: ${MODE_LABEL[mode]} · ${secs} s${extra}`;
+  return `Ahora: ${MODE_LABEL[mode]}`;
 }
 
 function promote() {
@@ -278,13 +279,9 @@ function clearAutoNext() {
 
 function startAutoNext() {
   clearAutoNext();
-  let left = Math.round(AUTO_NEXT_MS / 1000);
-  ui.endNext.textContent = `Seguimos en ${left}...`;
-  autoNextTick = window.setInterval(() => {
-    left -= 1;
-    if (left <= 0) return;
-    ui.endNext.textContent = `Seguimos en ${left}...`;
-  }, 1000);
+  ui.nextSand.style.animation = "none";
+  ui.nextSand.getBoundingClientRect();
+  ui.nextSand.style.animation = `drain ${AUTO_NEXT_MS}ms linear forwards`;
   autoNextTimer = window.setTimeout(() => {
     clearAutoNext();
     armHearing();
@@ -424,9 +421,16 @@ function dealSigns() {
 
 function renderClock(elapsed) {
   const left = Math.max(0, roundMs - elapsed);
-  const secs = Math.ceil(left / 1000);
-  ui.seconds.textContent = String(secs).padStart(2, "0");
-  ui.timer.classList.toggle("urgent", left > 0 && left <= 1000);
+  const t = roundMs ? left / roundMs : 0;
+  ui.timeSand.style.transform = `scaleX(${t})`;
+  ui.timer.classList.toggle("urgent", left > 0 && left <= Math.min(1000, roundMs * 0.2));
+}
+
+function renderTrail() {
+  const t = caveSteps ? Math.min(1, Math.max(0, escapeProgress / caveSteps)) : 0;
+  const remain = 1 - t;
+  ui.trailFill.style.width = `${remain * 100}%`;
+  ui.trailYou.style.left = `${remain * 100}%`;
 }
 
 function clearRoundTimers() {
@@ -673,6 +677,7 @@ function beginRound() {
   showScreen(null);
   renderParty();
   renderHearts();
+  renderTrail();
   applyLayout(false);
   renderClock(0);
   hearLog("turno", { why: "a decir" });
@@ -734,7 +739,7 @@ function finishRound(outcome) {
       mark.src = "img/cross.png";
     }
     if (outcome === "timeout") {
-      ui.seconds.textContent = "00";
+      renderClock(roundMs);
       hearLog("tiempo", { why: "se acabó" });
     }
     world.classList.add("danger");
@@ -743,6 +748,7 @@ function finishRound(outcome) {
     live.textContent = "El mamut se acerca.";
   }
   renderHearts();
+  renderTrail();
   applyLayout(true);
   const result = lives <= 0 ? "lose" : escapeProgress >= caveSteps ? "win" : "next";
   pending = window.setTimeout(() => {
@@ -808,6 +814,7 @@ function resetProgress() {
   active = players.length - 1;
   dealSigns();
   renderHearts();
+  renderTrail();
 }
 
 function replay() {

@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#1a120e">
     <title>El mamut</title>
-    <link rel="stylesheet" href="css/style.css?v=11">
+    <link rel="stylesheet" href="css/style.css?v=12">
   </head>
   <body data-screen="title">
     <div id="world">
       <header id="hud" hidden>
         <div class="timer" id="timer">
           <img src="img/hourglass.png" alt="">
-          <span id="seconds">05</span>
+          <span class="time-track"><span id="time-sand"></span></span>
         </div>
         <div class="prompt">
           <div class="plank">
@@ -21,7 +21,14 @@
           </div>
           <img id="ribbon" src="img/ribbon-letter.png" alt="Encuentra la letra">
         </div>
-        <div id="hearts" class="hearts" aria-label="3 corazones"></div>
+        <div id="hearts" class="hearts" aria-label="corazones"></div>
+        <div class="trail" id="trail" aria-hidden="true">
+          <span class="trail-cave"></span>
+          <span class="trail-way">
+            <span id="trail-fill"></span>
+            <span id="trail-you" class="trail-you"></span>
+          </span>
+        </div>
       </header>
 
       <div id="party" class="party"></div>
@@ -88,7 +95,9 @@
       <section id="screen-end" class="card" hidden>
         <h2 id="end-title">El mamut os ha alcanzado.</h2>
         <p id="end-level" class="hint"></p>
-        <p id="end-next" class="hint"></p>
+        <p id="end-next" class="next-wait">Seguimos
+          <span class="next-track"><span id="next-sand"></span></span>
+        </p>
         <div class="row">
           <button type="button" id="change" class="ghost">Cambiar fila</button>
         </div>
@@ -123,6 +132,6 @@
     </div>
 
     <p id="live" class="sr" aria-live="polite"></p>
-    <script type="module" src="js/game.js?v=15"></script>
+    <script type="module" src="js/game.js?v=16"></script>
   </body>
 </html>
